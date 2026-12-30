@@ -52,6 +52,7 @@ def extract_text_from_pdf(file_bytes: bytes, file_name: str = "resume.pdf") -> s
         raise ValueError("The PDF file contains no pages.")
 
     extracted_parts: list[str] = []
+    annotation_uris: list[str] = []
     for i, page in enumerate(pages):
         try:
             page_text: Optional[str] = page.extract_text()
@@ -60,6 +61,7 @@ def extract_text_from_pdf(file_bytes: bytes, file_name: str = "resume.pdf") -> s
         except Exception as exc:
             logger.debug("Could not extract text from page %d: %s", i + 1, exc)
             continue
+        annotation_uris.extend(_extract_page_uris(page))
 
     combined = "\n".join(extracted_parts).strip()
 
@@ -70,4 +72,33 @@ def extract_text_from_pdf(file_bytes: bytes, file_name: str = "resume.pdf") -> s
             "Please upload a text-based PDF or a DOCX file."
         )
 
+    # Append embedded PDF hyperlink annotations not already present in text
+    missing_uris = [u for u in dict.fromkeys(annotation_uris) if u not in combined]
+    if missing_uris:
+        combined = combined + "\n" + "\n".join(missing_uris)
+
     return combined
+
+
+def _extract_page_uris(page: object) -> list[str]:
+    """Extract http(s) URI targets from PDF page link annotations."""
+    uris: list[str] = []
+    try:
+        annots = page.get("/Annots")  # type: ignore[attr-defined]
+        if not annots:
+            return uris
+        if hasattr(annots, "get_object"):
+            annots = annots.get_object()
+        for annot in annots:
+            obj = annot.get_object() if hasattr(annot, "get_object") else annot
+            action = obj.get("/A") if hasattr(obj, "get") else None
+            if action is None:
+                continue
+            if hasattr(action, "get_object"):
+                action = action.get_object()
+            uri = action.get("/URI") if hasattr(action, "get") else None
+            if isinstance(uri, str) and uri.startswith(("http://", "https://")):
+                uris.append(uri.strip())
+    except Exception:
+        pass
+    return uris

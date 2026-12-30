@@ -314,9 +314,12 @@ def resolve_field_value(
             elif target_type in ("linkedin", "linkedin_url") and ("linkedin" in lk_type or "linkedin.com" in lk_url):
                 matched_url = lk.url
                 break
-            elif target_type == "portfolio" and ("portfolio" in lk_type or "portfolio" in lk_url):
-                matched_url = lk.url
-                break
+            elif target_type == "portfolio":
+                if "portfolio" in lk_type or "portfolio" in lk_url:
+                    matched_url = lk.url
+                    break
+                if matched_url is None and "github.com" not in lk_url and "linkedin.com" not in lk_url:
+                    matched_url = lk.url
             elif target_type == "website" and ("website" in lk_type or "http" in lk_url):
                 matched_url = lk.url
                 break

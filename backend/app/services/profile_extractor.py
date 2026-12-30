@@ -112,7 +112,7 @@ def _extract_personal_info(sections: Dict[str, str], full_text: str) -> Personal
 def _extract_education(sections: Dict[str, str]) -> List[EducationItem]:
     text = sections.get("education", "")
     if not text:
-        return []
+        return _extract_education_from_summary(sections)
 
     items: List[EducationItem] = []
     blocks = _split_into_blocks(text)
@@ -133,6 +133,49 @@ def _extract_education(sections: Dict[str, str]) -> List[EducationItem]:
             )
 
     return items
+
+
+_INSTITUTION_KEYWORDS = (
+    "university", "college", "institute", "school", "academy",
+    "polytechnic", "iit", "nit", "bits", "iisc",
+)
+_DEGREE_WORD_RES = [
+    re.compile(r"\b" + re.escape(kw) + r"\b", re.I) for kw in _DEGREE_KEYWORDS
+]
+_SUMMARY_EDU_RE = re.compile(
+    r"(?P<degree>[^.\n]*?\b(?:"
+    + "|".join(re.escape(kw) for kw in _DEGREE_KEYWORDS)
+    + r")\b[^.\n]*?)\s+(?:student\s+)?(?:at|from)\s+(?P<inst>[^.\n]+)",
+    re.I,
+)
+
+
+def _extract_education_from_summary(sections: Dict[str, str]) -> List[EducationItem]:
+    """Fallback: extract degree and institution when mentioned in summary/header."""
+    for key in ("summary", "header"):
+        text = sections.get(key, "")
+        if not text:
+            continue
+        normalized = " ".join(line.strip() for line in text.splitlines() if line.strip())
+        for sentence in re.split(r"(?<=[.!?])\s+", normalized):
+            has_deg = any(rx.search(sentence) for rx in _DEGREE_WORD_RES)
+            has_inst = any(kw in sentence.lower() for kw in _INSTITUTION_KEYWORDS)
+            if not (has_deg and has_inst):
+                continue
+            m = _SUMMARY_EDU_RE.search(sentence)
+            if m:
+                degree = m.group("degree").strip(" ,;-")
+                inst_raw = m.group("inst").strip(" .;,")
+                # Trim trailing prose after 'with ...' or '(CGPA ...)'
+                inst = re.split(r"\s+with\s+|\s*\(", inst_raw, maxsplit=1, flags=re.I)[0].strip(" ,;-")
+                return [
+                    EducationItem(
+                        degree=degree or None,
+                        institution=inst or None,
+                        dates=_find_duration(sentence),
+                    )
+                ]
+    return []
 
 
 def _find_degree(text: str) -> Optional[str]:
