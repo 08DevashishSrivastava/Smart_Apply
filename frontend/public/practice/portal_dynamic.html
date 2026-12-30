@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Portal & Shadow DOM Form - Test Harness</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; }
+    .wrap { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 24px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+    input, textarea, select, [contenteditable] { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+    [contenteditable] { min-height: 60px; }
+    [role="listbox"] { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+    [role="option"] { padding: 6px 8px; cursor: pointer; }
+    [role="option"][aria-selected="true"] { background: #dbeafe; }
+    button { margin-top: 16px; padding: 10px 16px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Dynamic Portal Application Form</h1>
+    <form id="portal-form" onsubmit="event.preventDefault(); document.getElementById('portal-result').textContent = 'Submitted';">
+      <label for="edu">EDUCATION *</label>
+      <input id="edu" name="education_qual" />
+
+      <label for="prog">Programming Languages</label>
+      <input id="prog" name="prog_langs" />
+
+      <label for="intern">Internship Experience</label>
+      <textarea id="intern" name="internship_exp" rows="2"></textarea>
+
+      <label for="cgpa">CGPA</label>
+      <input id="cgpa" name="cgpa" />
+
+      <label for="mob">Mobil Number</label>
+      <input id="mob" name="mobile_no" />
+
+      <label for="comp">Company Name</label>
+      <input id="comp" name="company" />
+
+      <label for="loc_pre">Location</label>
+      <input id="loc_pre" name="location" value="Remote" />
+
+      <label for="short_name">Applicant Name (max 8)</label>
+      <input id="short_name" name="applicant_name" maxlength="8" />
+
+      <label>Branch</label>
+      <div role="listbox" aria-label="Branch" id="branch-lb">
+        <span class="lb-val">Select branch</span>
+        <div role="option" data-value="Computer Science and Engineering" aria-selected="false">Computer Science and Engineering</div>
+        <div role="option" data-value="Mechanical Engineering" aria-selected="false">Mechanical Engineering</div>
+      </div>
+
+      <label>Professional Summary</label>
+      <div id="ce-summary" contenteditable="true" aria-label="Professional Summary"></div>
+
+      <div id="shadow-host"></div>
+
+      <label for="salary_exp">Expected Salary</label>
+      <input id="salary_exp" name="expected_salary" />
+
+      <label><input type="checkbox" id="consent_box" style="width:auto" /> I agree to the terms</label>
+
+      <div><button type="submit" id="portal-submit">Submit</button></div>
+      <div id="portal-result"></div>
+    </form>
+  </div>
+  <script>
+    const host = document.getElementById("shadow-host");
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = '<style>label{display:block;font-size:13px;font-weight:600;margin:14px 0 4px;font-family:system-ui,sans-serif;}input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;}</style><label for="pass_yr">Passing Year</label><input id="pass_yr" name="passing_year" />';
+    const lb = document.getElementById("branch-lb");
+    lb.addEventListener("click", (e) => {
+      const o = e.target.closest("[role='option']");
+      if (!o) return;
+      lb.querySelectorAll("[role='option']").forEach((x) => x.setAttribute("aria-selected", "false"));
+      o.setAttribute("aria-selected", "true");
+      lb.querySelector(".lb-val").textContent = o.textContent;
+    });
+  </script>
+</body>
+</html>
+
