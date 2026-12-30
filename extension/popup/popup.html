@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartApply AI</title>
+  <meta name="description" content="SmartApply AI — intelligent resume assistant and form auto-fill Chrome Extension." />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+
+  <!-- ===== Header ===== -->
+  <header class="header">
+    <div class="header-logo">⚡</div>
+    <div class="header-text">
+      <h1>SmartApply AI</h1>
+      <p>Resume &amp; Application Engine</p>
+    </div>
+    <div id="statusDot" class="status-dot" title="Backend status"></div>
+  </header>
+
+  <!-- ===== Top Nav Tabs ===== -->
+  <nav class="nav-tabs">
+    <button class="nav-tab active" data-nav="profile">Resume Profile</button>
+    <button class="nav-tab" data-nav="assistant">Application Assistant</button>
+  </nav>
+
+
+  <!-- ===== Main Content ===== -->
+  <main class="content">
+
+    <!-- ================================================================ -->
+    <!-- TAB 1: RESUME PROFILE (Phase 1)                                   -->
+    <!-- ================================================================ -->
+    <div id="nav-section-profile" class="nav-section active">
+      <!-- Upload Section -->
+      <section>
+        <div class="section-label">Upload Resume</div>
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="fileInput" accept=".pdf,.docx" />
+          <div class="upload-icon">📄</div>
+          <h3>Drop your resume here</h3>
+          <p>PDF or DOCX · Max 10 MB</p>
+        </div>
+        <div class="file-selected" id="fileSelected">
+          <span>📎</span>
+          <span id="fileSelectedName"></span>
+        </div>
+      </section>
+
+      <!-- Upload Alert -->
+      <div class="alert" id="uploadAlert">
+        <span class="alert-icon" id="uploadAlertIcon"></span>
+        <span id="uploadAlertMsg"></span>
+      </div>
+
+      <!-- Upload Button -->
+      <button class="btn btn-primary" id="uploadBtn" disabled>
+        <span id="uploadBtnIcon">⬆️</span>
+        <span id="uploadBtnText">Upload &amp; Analyse</span>
+      </button>
+
+      <div class="divider"></div>
+
+      <!-- Profile Section -->
+      <section>
+        <div class="section-label">Candidate Profile</div>
+
+        <!-- No profile yet -->
+        <div id="profileEmpty" class="alert info visible">
+          <span class="alert-icon">ℹ️</span>
+          <span>Upload a resume to generate your profile.</span>
+        </div>
+
+        <!-- Profile card (hidden until loaded) -->
+        <div class="profile-card" id="profileCard" style="display:none">
+          <div class="profile-header">
+            <div class="profile-name" id="profileName">—</div>
+            <div class="profile-meta" id="profileMeta">—</div>
+          </div>
+
+          <!-- Tabs -->
+          <div class="profile-tabs">
+            <button class="tab-btn active" data-tab="info">Info</button>
+            <button class="tab-btn" data-tab="skills">Skills</button>
+            <button class="tab-btn" data-tab="experience">Experience</button>
+            <button class="tab-btn" data-tab="education">Education</button>
+            <button class="tab-btn" data-tab="projects">Projects</button>
+            <button class="tab-btn" data-tab="links">Links</button>
+          </div>
+
+          <!-- Tab: Personal Info -->
+          <div class="tab-panel active" id="tab-info">
+            <div class="field-row">
+              <div class="field-label">Email</div>
+              <div class="field-value" id="profileEmail">—</div>
+            </div>
+            <div class="field-row">
+              <div class="field-label">Phone</div>
+              <div class="field-value" id="profilePhone">—</div>
+            </div>
+            <div class="field-row">
+              <div class="field-label">Location</div>
+              <div class="field-value" id="profileLocation">—</div>
+            </div>
+          </div>
+
+          <!-- Tab: Skills -->
+          <div class="tab-panel" id="tab-skills">
+            <div class="chip-list" id="profileSkills"></div>
+          </div>
+
+          <!-- Tab: Experience -->
+          <div class="tab-panel" id="tab-experience">
+            <div id="profileExperience"></div>
+          </div>
+
+          <!-- Tab: Education -->
+          <div class="tab-panel" id="tab-education">
+            <div id="profileEducation"></div>
+          </div>
+
+          <!-- Tab: Projects -->
+          <div class="tab-panel" id="tab-projects">
+            <div id="profileProjects"></div>
+          </div>
+
+          <!-- Tab: Links -->
+          <div class="tab-panel" id="tab-links">
+            <div id="profileLinks"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Fetch Profile Button -->
+      <button class="btn btn-secondary" id="fetchProfileBtn">
+        <span>🔄</span>
+        <span>Refresh Profile</span>
+      </button>
+
+      <!-- Fetch Profile Alert -->
+      <div class="alert" id="profileAlert">
+        <span class="alert-icon" id="profileAlertIcon"></span>
+        <span id="profileAlertMsg"></span>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: APPLICATION ASSISTANT (Human-in-the-Loop Autofill)        -->
+    <!-- ================================================================ -->
+    <div id="nav-section-assistant" class="nav-section">
+      <!-- Submission Disclaimer -->
+      <div class="disclaimer-banner">
+        <span class="disclaimer-icon">🛡️</span>
+        <div class="disclaimer-text">
+          <strong>Human-in-the-Loop:</strong> SmartApply never guesses values or auto-submits. You review and approve every field.
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- SEQUENTIAL MANUAL-SELECTION AUTOFILL (Core Controlled Workflow)  -->
+      <!-- ================================================================ -->
+      <section class="seq-section" id="seqSection">
+        <div class="seq-card">
+          <div class="seq-header-row">
+            <div class="seq-title-group">
+              <span class="seq-badge-icon">⚡</span>
+              <div>
+                <div class="seq-title">Sequential Manual Autofill</div>
+                <div class="seq-subtitle">Navigate fields in DOM order &amp; choose profile values to pass.</div>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="seqStartBtn">
+              <span id="seqStartIcon">▶</span>
+              <span id="seqStartText">Start Sequential Fill</span>
+            </button>
+          </div>
+
+          <!-- Alert for Sequential Fill -->
+          <div class="alert" id="seqAlert" style="display:none; margin-top: 8px;">
+            <span class="alert-icon" id="seqAlertIcon"></span>
+            <span id="seqAlertMsg"></span>
+          </div>
+
+          <!-- Active Field Navigation Panel -->
+          <div class="seq-active-panel" id="seqActivePanel" style="display:none;">
+            <div class="seq-focus-card">
+              <div class="seq-focus-header">
+                <span class="seq-pos-pill" id="seqPositionIndicator">Field 1 of 0</span>
+                <span class="seq-type-pill" id="seqFieldTypeBadge">Text Field</span>
+              </div>
+              <div class="seq-field-meta-row">
+                <span class="seq-target-icon">🎯</span>
+                <div class="seq-field-text-group">
+                  <div class="seq-field-name" id="seqCurrentFieldLabel">—</div>
+                  <div class="seq-field-current-value" id="seqCurrentValPreview">Current: (Empty)</div>
+                </div>
+              </div>
+              <!-- Progress track -->
+              <div class="seq-progress-track">
+                <div class="seq-progress-fill" id="seqProgressBar" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Overwrite Warning Banner (Strict requirement: never overwrite without explicit confirmation) -->
+            <div class="seq-overwrite-banner" id="seqOverwriteWarn" style="display:none;">
+              <span class="warn-icon">⚠️</span>
+              <div class="warn-text">
+                <div>Field contains: <strong id="seqOverwriteExistingVal" class="existing-snippet"></strong></div>
+                <div>Overwrite with <strong id="seqOverwriteNewVal" class="new-snippet"></strong>?</div>
+              </div>
+              <div class="warn-buttons">
+                <button type="button" class="btn btn-danger btn-xs" id="seqConfirmOverwriteBtn">Overwrite</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="seqCancelOverwriteBtn">Cancel</button>
+              </div>
+            </div>
+
+            <!-- Step Navigation Controls (Prev, Next, Skip, Restart, Stop) -->
+            <div class="seq-controls-toolbar">
+              <button type="button" class="btn btn-secondary btn-xs" id="seqPrevBtn" title="Focus previous form field">
+                <span>⏮</span> Prev Field
+              </button>
+              <button type="button" class="btn btn-secondary btn-xs" id="seqNextBtn" title="Move focus to next field without inserting">
+                Next Field <span>⏭</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-xs" id="seqSkipBtn" title="Skip this field and advance">
+                <span>↷</span> Skip Field
+              </button>
+              <button type="button" class="btn btn-secondary btn-xs" id="seqRestartBtn" title="Restart sequence from first field">
+                <span>🔄</span> Restart
+              </button>
+              <button type="button" class="btn btn-danger-subtle btn-xs" id="seqStopBtn" title="Stop sequence &amp; clear highlights">
+                <span>⏹</span> Stop
+              </button>
+            </div>
+          </div>
+
+          <!-- Stored Profile Properties List -->
+          <div class="seq-profile-section" id="seqProfileSection">
+            <div class="seq-profile-header">
+              <span class="section-label" style="margin: 0;">Stored Profile Values</span>
+              <span class="seq-hint">Click "Pass" to insert into active field</span>
+            </div>
+            <div class="seq-properties-list" id="seqPropertiesList">
+              <div class="seq-loading-props">Loading stored profile values…</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="divider" style="margin: 12px 0;"></div>
+
+      <!-- Scan & Action Bar (Automatic Batch Scanner) -->
+      <section class="scan-section">
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="scanFieldsBtn">
+            <span id="scanFieldsIcon">📋</span>
+            <span id="scanFieldsText">Batch Scan All Fields</span>
+          </button>
+          <button class="btn btn-secondary btn-sm" id="toggleJobMatchBtn" title="Analyze job description & skills match">
+            <span>🎯</span>
+            <span id="toggleJobMatchText">Job Insights</span>
+          </button>
+        </div>
+
+        <div class="alert" id="formAlert">
+          <span class="alert-icon" id="formAlertIcon"></span>
+          <span id="formAlertMsg"></span>
+        </div>
+
+        <!-- Accurate Form Scanning Counters Grid (Requirement 7) -->
+        <div class="form-stats-grid" id="formStatsGrid" style="display:none">
+          <div class="form-stat-item" title="Total logical questions detected on this page">
+            <span class="stat-num" id="statDetected">0</span>
+            <span class="stat-lbl">Detected</span>
+          </div>
+          <div class="form-stat-item" title="Fields successfully mapped to standard taxonomy">
+            <span class="stat-num" id="statClassified">0</span>
+            <span class="stat-lbl">Classified</span>
+          </div>
+          <div class="form-stat-item" title="Fields with available profile data">
+            <span class="stat-num" id="statMatched">0</span>
+            <span class="stat-lbl">Matched</span>
+          </div>
+          <div class="form-stat-item" title="Fields approved and ready to auto-fill">
+            <span class="stat-num" id="statAwaiting">0</span>
+            <span class="stat-lbl">Awaiting</span>
+          </div>
+          <div class="form-stat-item" title="Fields successfully filled and verified">
+            <span class="stat-num" id="statFilled">0</span>
+            <span class="stat-lbl">Filled</span>
+          </div>
+          <div class="form-stat-item" title="Fields requiring manual input or skipped">
+            <span class="stat-num" id="statUnresolved">0</span>
+            <span class="stat-lbl">Unresolved</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Optional Collapsible Job Matching Intelligence (Phase 3 decoupled) -->
+      <div class="collapsible-card" id="jobMatchSection" style="display:none">
+        <div class="collapsible-header">
+          <span class="section-label" style="margin: 0;">Job Match Intelligence</span>
+          <button class="btn btn-secondary btn-xs" id="analyzeJobBtn">
+            <span id="analyzeJobIcon">🔍</span>
+            <span id="analyzeJobText">Analyze JD</span>
+          </button>
+        </div>
+
+        <div class="alert" id="jobAlert">
+          <span class="alert-icon" id="jobAlertIcon"></span>
+          <span id="jobAlertMsg"></span>
+        </div>
+
+        <!-- Job Card -->
+        <div class="job-card" id="jobCard" style="display:none">
+          <div class="job-title" id="jobTitle">—</div>
+          <div class="job-meta">
+            <span class="badge company" id="jobCompany">—</span>
+            <span class="job-badge-tag" id="jobStatusBadge">Analyzed</span>
+          </div>
+          <div class="job-desc-preview" id="jobDescPreview"></div>
+        </div>
+
+        <!-- Match Intelligence Card (Phase 3) -->
+        <div class="match-card" id="matchCard" style="display:none">
+          <div class="match-header">
+            <div class="match-score-box">
+              <div class="match-score-val" id="overallScoreVal">0%</div>
+              <div class="match-score-label">Match Score</div>
+            </div>
+            <div class="match-eligibility-box">
+              <span class="eligibility-badge" id="eligibilityBadge">Evaluating…</span>
+              <div class="eligibility-summary" id="eligibilitySummary"></div>
+            </div>
+          </div>
+
+          <!-- Category Progress Bars -->
+          <div class="category-bars">
+            <div class="cat-bar-item">
+              <div class="cat-bar-label"><span>Skills (40%)</span><span id="scoreSkills">0%</span></div>
+              <div class="progress-track"><div class="progress-fill" id="barSkills" style="width: 0%"></div></div>
+            </div>
+            <div class="cat-bar-item">
+              <div class="cat-bar-label"><span>Experience (20%)</span><span id="scoreExperience">0%</span></div>
+              <div class="progress-track"><div class="progress-fill" id="barExperience" style="width: 0%"></div></div>
+            </div>
+            <div class="cat-bar-item">
+              <div class="cat-bar-label"><span>Education (15%)</span><span id="scoreEducation">0%</span></div>
+              <div class="progress-track"><div class="progress-fill" id="barEducation" style="width: 0%"></div></div>
+            </div>
+            <div class="cat-bar-item">
+              <div class="cat-bar-label"><span>Projects (15%)</span><span id="scoreProjects">0%</span></div>
+              <div class="progress-track"><div class="progress-fill" id="barProjects" style="width: 0%"></div></div>
+            </div>
+            <div class="cat-bar-item">
+              <div class="cat-bar-label"><span>Keywords (10%)</span><span id="scoreKeywords">0%</span></div>
+              <div class="progress-track"><div class="progress-fill" id="barKeywords" style="width: 0%"></div></div>
+            </div>
+          </div>
+
+          <!-- Quick Skills Highlights -->
+          <div class="match-skills-section">
+            <div class="skills-group">
+              <div class="sub-label">Strong Matches</div>
+              <div class="chip-list" id="matchedSkillsList"></div>
+            </div>
+            <div class="skills-group">
+              <div class="sub-label">Missing Skills</div>
+              <div class="chip-list" id="missingSkillsList"></div>
+            </div>
+          </div>
+
+          <!-- Toggle Details Button -->
+          <button class="btn btn-secondary btn-sm" id="toggleDetailsBtn">
+            <span>📊</span><span id="toggleDetailsText">View Match Details</span>
+          </button>
+
+          <!-- Detailed Breakdown Container (collapsible) -->
+          <div class="match-details-panel" id="matchDetailsPanel" style="display:none">
+            <div class="details-section">
+              <div class="section-label">Top Relevant Projects</div>
+              <div id="relevantProjectsList"></div>
+            </div>
+            <div class="details-section">
+              <div class="section-label">Requirement Assessments</div>
+              <div id="requirementsAssessList"></div>
+            </div>
+            <div class="details-section" id="explanationsSection" style="display:none">
+              <div class="section-label">Score Explanations</div>
+              <ul class="explanations-list" id="explanationsList"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 1: Safe Profile Autofill Preview & Approval Card -->
+      <div class="assistant-card" id="autofillCard" style="display:none">
+        <div class="assistant-card-header">
+          <div class="card-title-group">
+            <span class="card-icon safe">⚡</span>
+            <div>
+              <div class="card-title">Safe Profile Matches (<span id="autofillCount">0</span>)</div>
+              <div class="card-subtitle">Verified resume data ready to fill. You can edit values or uncheck fields.</div>
+            </div>
+          </div>
+          <div class="bulk-actions">
+            <button type="button" class="btn-link" id="selectAllBtn" title="Select all fields for approval">Approve All</button>
+            <span>·</span>
+            <button type="button" class="btn-link" id="deselectAllBtn" title="Deselect all fields (skip)">Skip All</button>
+          </div>
+        </div>
+
+        <div class="fields-approval-list" id="autofillList"></div>
+
+        <div class="card-actions">
+          <button class="btn btn-primary" id="approveFillBtn">
+            <span id="approveFillIcon">✓</span>
+            <span id="approveFillText">Approve &amp; Auto-Fill Selected</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SECTION 2: Manual Input Required Card (Unknown / Missing / Manual fields) -->
+      <div class="assistant-card manual-card" id="manualCard" style="display:none">
+        <div class="assistant-card-header">
+          <div class="card-title-group">
+            <span class="card-icon warning">⚠️</span>
+            <div>
+              <div class="card-title warning-title">Manual Input Required (<span id="manualCount">0</span>)</div>
+              <div class="card-subtitle">Information not safely found in your profile. Please fill these fields manually on the page.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="manual-fields-list" id="manualList"></div>
+      </div>
+
+      <!-- SECTION 3: Step & Section Controller (For multi-step applications) -->
+      <div class="step-controller-card" id="stepController" style="display:none">
+        <div class="step-info">
+          <span class="step-icon">➔</span>
+          <div>
+            <div class="step-title">Current Section Completed</div>
+            <div class="step-desc">All approved fields are filled. Ready to continue to the next step?</div>
+          </div>
+        </div>
+        <button class="btn btn-secondary" id="nextStepBtn">
+          <span>Approve &amp; Next Step</span>
+          <span>➔</span>
+        </button>
+      </div>
+
+      <!-- SECTION 4: Final Review & Safety Gate -->
+      <div class="final-review-card" id="finalReviewCard" style="display:none">
+        <div class="final-review-header">
+          <span class="final-review-icon">🏁</span>
+          <div>
+            <div class="final-review-title">Application Ready for Final Review</div>
+            <div class="final-review-desc">Verify all answers on the website before submitting.</div>
+          </div>
+        </div>
+        <div class="final-review-stats">
+          <span class="stat-badge safe" id="statFilledCount">0 Fields Auto-Filled</span>
+          <span class="stat-badge manual" id="statManualCount">0 Manual Fields</span>
+        </div>
+        <div class="final-checkbox-row">
+          <input type="checkbox" id="finalConfirmCb" />
+          <label for="finalConfirmCb">I have reviewed all fields and answers directly on the job application website.</label>
+        </div>
+        <button class="btn btn-success" id="finalSubmitReadyBtn" disabled>
+          <span>🛡️ Final Review Complete</span>
+        </button>
+        <div class="submit-note">SmartApply will never submit automatically. Click the Submit button on the website when ready.</div>
+      </div>
+    </div>
+
+
+  </main>
+
+
+  <script src="../scripts/api.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
